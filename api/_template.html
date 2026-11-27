@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Overnight Movers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: a desk-note column. Summary strip, then three movers tables in a responsive grid, then a timed headline feed in SGT. */
+:root {
+  --bg: #f3f5f7;
+  --surface: #ffffff;
+  --fg: #16202b;
+  --muted: #5b6876;
+  --line: #dde3e9;
+  --accent: #1f5f8b;
+  --up: #12804a;
+  --up-bg: #e3f4ea;
+  --down: #c2312b;
+  --down-bg: #fbe6e4;
+  --flat: #6b7580;
+  --font-display: "Instrument Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Instrument Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-data: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f151b; --surface: #17202a; --fg: #e6ecf1; --muted: #93a1ae; --line: #26323e;
+    --accent: #7db6dc; --up: #4cc985; --up-bg: #133325; --down: #f2716a; --down-bg: #3a1b1a; --flat: #8c97a2;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f151b; --surface: #17202a; --fg: #e6ecf1; --muted: #93a1ae; --line: #26323e;
+  --accent: #7db6dc; --up: #4cc985; --up-bg: #133325; --down: #f2716a; --down-bg: #3a1b1a; --flat: #8c97a2;
+  color-scheme: dark;
+}
+body {
+  margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+}
+.wrap {
+  max-width: 1120px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 32px 48px;
+  display: flex; flex-direction: column; gap: 28px;
+}
+header { display: flex; flex-direction: column; gap: 10px; }
+.eyebrow {
+  font-family: var(--font-data); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+  display: flex; flex-wrap: wrap; gap: 6px 16px;
+}
+.eyebrow b { color: var(--accent); font-weight: 600; }
+.topline { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 16px; }
+.refresh { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+#refresh-btn { font: 600 13px var(--font-body); color: var(--surface); background: var(--accent); border: 0; border-radius: 6px; padding: 8px 14px; cursor: pointer; }
+#refresh-btn:hover { filter: brightness(1.08); }
+#refresh-btn:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+#refresh-btn:disabled { opacity: .55; cursor: default; filter: none; }
+#refresh-status { font-size: 12px; color: var(--muted); max-width: 46ch; }
+h1 { font-family: var(--font-display); font-size: clamp(26px, 4vw, 36px); line-height: 1.15; margin: 0; font-weight: 700; text-wrap: balance; }
+.summary {
+  margin: 0; font-size: clamp(16px, 2vw, 19px); line-height: 1.45; max-width: 70ch;
+  padding: 14px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+}
+.summary .u { color: var(--up); font-weight: 600; }
+.summary .d { color: var(--down); font-weight: 600; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 20px; align-items: start; }
+section { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+h2 {
+  font-family: var(--font-display); font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--muted); margin: 0; display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+}
+h2 small { font-family: var(--font-data); font-size: 11px; letter-spacing: 0; text-transform: none; font-weight: 400; }
+.tbl { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 10px; text-align: right; white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+thead th { font-size: 11px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; border-bottom: 1px solid var(--line); }
+tbody tr + tr td { border-top: 1px solid var(--line); }
+td.num { font-family: var(--font-data); font-size: 13.5px; }
+td .name { font-weight: 600; display: block; }
+td .sub { font-size: 12px; color: var(--muted); }
+.chg { font-family: var(--font-data); font-size: 13px; font-weight: 600; }
+.pill { display: inline-block; padding: 2px 8px; border-radius: 4px; text-align: right; }
+.up .chg, .up .pill { color: var(--up); }
+.up .pill { background: var(--up-bg); }
+.down .chg, .down .pill { color: var(--down); }
+.down .pill { background: var(--down-bg); }
+.flat .chg, .flat .pill { color: var(--flat); }
+.flat .pill { background: var(--line); }
+.note { font-size: 12px; color: var(--muted); margin: 0; }
+.feed { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.feed li { display: grid; grid-template-columns: 92px 1fr; gap: 4px 16px; padding: 12px 16px; }
+.feed li + li { border-top: 1px solid var(--line); }
+.when { font-family: var(--font-data); font-size: 13px; }
+.when .t { font-weight: 600; display: block; }
+.when .dt { color: var(--muted); font-size: 11px; }
+.body { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.hl { color: var(--fg); text-decoration: none; font-weight: 600; font-size: 15.5px; line-height: 1.35; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 10px; font-size: 12px; color: var(--muted); align-items: center; }
+.tag { font-family: var(--font-data); font-size: 11px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; color: var(--fg); }
+.hl:hover, .hl:focus-visible { text-decoration: underline; color: var(--accent); }
+.cat { text-transform: uppercase; letter-spacing: .06em; font-size: 11px; color: var(--accent); font-weight: 600; }
+footer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px; display: flex; flex-direction: column; gap: 4px; max-width: 80ch; }
+@media (max-width: 480px) { .feed li { grid-template-columns: 1fr; } .when .t { display: inline; margin-right: 8px; } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div class="topline">
+      <div class="eyebrow"><b>Overnight movers</b><span>Singapore desk</span><span id="date"></span><span id="asof"></span></div>
+      <div class="refresh"><span id="refresh-status" role="status"></span><button id="refresh-btn" type="button">Refresh now</button></div>
+    </div>
+    <h1 id="h1"></h1>
+    <p class="summary" id="summary"></p>
+  </header>
+
+  <div class="grid">
+    <section>
+      <h2>Equity indices <small>% vs prev close</small></h2>
+      <div class="tbl"><table id="t-idx"><thead><tr><th>Index</th><th>Last</th><th>Chg</th><th>% Chg</th></tr></thead><tbody></tbody></table></div>
+      <p class="note">"Live" rows are still trading. "Close" rows show that market's last finished session.</p>
+    </section>
+    <section>
+      <h2>FX <small>% vs prev rate</small></h2>
+      <div class="tbl"><table id="t-fx"><thead><tr><th>Pair</th><th>Rate</th><th>Prev</th><th>% Chg</th></tr></thead><tbody></tbody></table></div>
+      <p class="note" id="fx-note">Colour follows the pair as quoted, so USD/SGD down means the Singapore dollar strengthened.</p>
+    </section>
+    <section>
+      <h2>US Treasury yields <small>change in bps</small></h2>
+      <div class="tbl"><table id="t-rt"><thead><tr><th>Bond</th><th>Yield %</th><th>Prev %</th><th>Chg</th></tr></thead><tbody></tbody></table></div>
+      <p class="note" id="rt-note">Coloured by direction of the yield: green means the yield rose (bond prices fell). Yahoo Finance carries only US yields.</p>
+    </section>
+  </div>
+
+  <section>
+    <h2>Headlines <small>times in SGT, newest first</small></h2>
+    <ul class="feed" id="feed"></ul>
+  </section>
+
+  <footer>
+    <span id="src-prices"></span>
+    <span>Headlines: Google News and Yahoo Finance RSS, filtered for market news from the last 24 hours. Times converted to SGT (UTC+8).</span>
+    <span>Numbers are pulled live when you open the page, and reused for up to 10 minutes. Refresh now reloads the page.</span>
+  </footer>
+</div>
+
+<script>
+const DATA = /*__DATA__*/null;
+const $ = id => document.getElementById(id);
+const nf = (v,d) => v.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
+const dir = v => v > 0 ? "up" : v < 0 ? "down" : "flat";
+const sign = v => v > 0 ? "+" : v < 0 ? "\u2212" : "";
+const arrow = v => v > 0 ? "\u25B2 " : v < 0 ? "\u25BC " : "";
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const pill = text => { const td = el("td"); td.append(el("span","pill chg",text)); return td; };
+const nameCell = (n, sub) => { const td = el("td"); td.append(el("span","name",n)); if (sub) td.append(el("span","sub",sub)); return td; };
+
+function render(D) {
+  $("date").textContent = D.date_label;
+  $("asof").textContent = "Prices as of " + D.asof_sgt + " SGT";
+  $("h1").textContent = D.h1;
+  const s = $("summary"); s.textContent = "";
+  D.summary.forEach(([t, d]) => s.append(d ? el("span", d, t) : document.createTextNode(t)));
+  $("src-prices").textContent = "Prices: Yahoo Finance via yfinance, pulled " + D.date_label + " at " + D.asof_sgt + " SGT. Each change is against the previous daily close.";
+  if (D.fx_note) $("fx-note").textContent += " " + D.fx_note;
+
+  const ti = document.querySelector("#t-idx tbody"); ti.textContent = "";
+  D.indices.forEach(r => { const tr = el("tr", dir(r.pct));
+    tr.append(nameCell(r.name, r.sub), el("td","num",nf(r.last,1)), el("td","chg",sign(r.chg)+nf(Math.abs(r.chg),1)), pill(arrow(r.pct)+sign(r.pct)+nf(Math.abs(r.pct),2)+"%")); ti.append(tr); });
+
+  const tf = document.querySelector("#t-fx tbody"); tf.textContent = "";
+  D.fx.forEach(r => { const tr = el("tr", dir(r.pct)); const prev = el("td","num",nf(r.prev,r.dp)); prev.style.color = "var(--muted)";
+    tr.append(nameCell(r.name), el("td","num",nf(r.last,r.dp)), prev, pill(arrow(r.pct)+sign(r.pct)+nf(Math.abs(r.pct),3)+"%")); tf.append(tr); });
+
+  const tr_ = document.querySelector("#t-rt tbody"); tr_.textContent = "";
+  D.rates.forEach(r => { const tr = el("tr", dir(r.bps)); const prev = el("td","num",nf(r.prev,3)); prev.style.color = "var(--muted)";
+    tr.append(nameCell(r.name, r.sub), el("td","num",nf(r.last,3)), prev, pill(arrow(r.bps)+sign(r.bps)+nf(Math.abs(r.bps),1)+" bp")); tr_.append(tr); });
+
+  const feed = $("feed"); feed.textContent = "";
+  D.news.forEach(n => { const li = el("li"); const when = el("div","when");
+    when.append(el("span","t",n.time+" SGT"), el("span","dt",n.date));
+    const body = el("div","body"); let hl;
+    if (/^https:\/\//.test(n.link)) { hl = el("a","hl",n.title); hl.href = n.link; hl.target = "_blank"; hl.rel = "noopener"; } else hl = el("span","hl",n.title);
+    const meta = el("div","meta"); meta.append(el("span","cat",n.cat), el("span",null,n.source), el("span",null,n.gmt));
+    body.append(hl, meta); li.append(when, body); feed.append(li); });
+}
+if (DATA) render(DATA);
+
+// Refresh button: the server rebuilds the page from live data at most every 10 minutes, so this just reloads it.
+const btn = $("refresh-btn"), status = $("refresh-status");
+function age() { return DATA ? Math.round((Date.now() - DATA.generated_ms) / 60000) : 0; }
+if (DATA) status.textContent = age() < 1 ? "Data pulled just now." : "Data pulled " + age() + " min ago.";
+btn.addEventListener("click", () => { btn.disabled = true; btn.textContent = "Refreshing\u2026"; location.reload(); });
+</script>
+
+</body>
+</html>
