@@ -48,12 +48,36 @@ CATS = [("rates", r"yield|bond|treasur|fed\b|central bank|rate"), ("fx", r"dolla
         ("commodities", r"oil|brent|gold|copper|commodit"), ("macro", r"inflation|cpi|gdp|tariff|cabinet|government|policy|support|stimulus|trump")]
 
 
+def hourly_closes(ticker):
+    """Last hourly price of each exchange-local day; {} if the pull fails."""
+    try:
+        h = yf.Ticker(ticker).history(period="10d", interval="1h", auto_adjust=False)["Close"].dropna()
+        return {day: float(v) for day, v in h.groupby(h.index.date).last().items()}
+    except Exception as e:
+        print(f"Hourly fallback failed for {ticker}: {e}", file=sys.stderr)
+        return {}
+
+
 def closes(tickers):
+    """ticker -> (last, prev, date, approx). For indices, a blank daily close is filled
+    from hourly prices; approx is True when either number used was filled that way.
+    A market holiday has no hourly prices either, so it stays blank and is skipped."""
     d = yf.download(tickers, period="10d", progress=False, auto_adjust=False)["Close"]
     out = {}
     for t in tickers:
-        s = d[t].dropna() if t in d else None
-        out[t] = None if s is None or len(s) < 2 else (float(s.iloc[-1]), float(s.iloc[-2]), s.index[-1].date())
+        if t not in d:
+            out[t] = None
+            continue
+        s, filled = d[t].copy(), set()
+        if t in INDICES and s.tail(3).isna().any():
+            hourly = hourly_closes(t)
+            for ts in s.index[s.isna()]:
+                if ts.date() in hourly:
+                    s[ts] = hourly[ts.date()]
+                    filled.add(ts)
+        s = s.dropna()
+        out[t] = None if len(s) < 2 else (float(s.iloc[-1]), float(s.iloc[-2]), s.index[-1].date(),
+                                          any(ts in filled for ts in s.index[-2:]))
     return out
 
 
@@ -118,20 +142,20 @@ def build(template_text):
     for t, (name, region, tz, close_hm, grp) in INDICES.items():
         if not px[t]:
             continue
-        last, prev, d = px[t]
+        last, prev, d, approx = px[t]
         pct = (last / prev - 1) * 100
-        indices.append({"name": name, "sub": f"{region} · {status(d, tz, close_hm, now)}", "last": round(last, 1),
+        indices.append({"name": name, "sub": f"{region} · {status(d, tz, close_hm, now)}" + (" · approx." if approx else ""), "last": round(last, 1),
                         "chg": round(last - prev, 1), "pct": round(pct, 2)})
-        groups[grp].append((name, pct, d))
+        groups[grp].append((name, pct, d, approx))
     fx = []
     for t, name, dp in FX:
         if px[t]:
-            last, prev, _ = px[t]
+            last, prev, *_ = px[t]
             fx.append({"name": name, "last": round(last, dp), "prev": round(prev, dp), "pct": round((last / prev - 1) * 100, 3), "dp": dp})
     fx_note = ""
     for i, (t, name) in enumerate(CNH_CHOICES):
         if px[t]:
-            last, prev, _ = px[t]
+            last, prev, *_ = px[t]
             fx.append({"name": name, "last": round(last, 4), "prev": round(prev, 4), "pct": round((last / prev - 1) * 100, 3), "dp": 4})
             if i:
                 fx_note = "CNY is the onshore rate, because Yahoo had no previous CNH close."
@@ -139,22 +163,22 @@ def build(template_text):
     rates, rdate = [], None
     for t, name, sub in RATES:
         if px[t]:
-            last, prev, rdate = px[t]
+            last, prev, rdate, _ = px[t]
             rates.append({"name": name, "sub": sub, "last": round(last, 3), "prev": round(prev, 3), "bps": round((last - prev) * 100, 1)})
 
     # Summary and headline, built from the numbers.
     def avg(g):
-        return sum(p for _, p, _ in groups[g]) / len(groups[g]) if groups[g] else 0
+        return sum(p for _, p, *_ in groups[g]) / len(groups[g]) if groups[g] else 0
     word = lambda v: "higher" if v > 0.05 else "lower" if v < -0.05 else "flat"
     asia_sorted = sorted(groups["asia"], key=lambda x: -abs(x[1]))[:2]
     us_d = groups["us"][0][2] if groups["us"] else None
     us_big = max(groups["us"], key=lambda x: abs(x[1])) if groups["us"] else None
     seg = [["Asia closed " + word(avg("asia")) + " (", None]]
-    for i, (n, p, _) in enumerate(asia_sorted):
-        seg += [[f"{n} {fmt_pct(p)}", "u" if p > 0 else "d"], [", " if i < len(asia_sorted) - 1 else "), ", None]]
+    for i, (n, p, _, approx) in enumerate(asia_sorted):
+        seg += [[f"{n} {'about ' if approx else ''}{fmt_pct(p)}", "u" if p > 0 else "d"], [", " if i < len(asia_sorted) - 1 else "), ", None]]
     seg += [["Europe is " + word(avg("europe")) + ", ", None]]
     if us_big:
-        seg += [[f"Wall Street's last session ({us_d.strftime('%-d %b')}) saw ", None], [f"{us_big[0]} {fmt_pct(us_big[1])}", "u" if us_big[1] > 0 else "d"], [", ", None]]
+        seg += [[f"Wall Street's last session ({us_d.strftime('%-d %b')}) saw ", None], [f"{us_big[0]} {'about ' if us_big[3] else ''}{fmt_pct(us_big[1])}", "u" if us_big[1] > 0 else "d"], [", ", None]]
     ten = next((r for r in rates if r["name"] == "US 10Y"), None)
     if ten:
         b = ten["bps"]
@@ -165,7 +189,7 @@ def build(template_text):
     top = max(indices, key=lambda r: abs(r["pct"]))
     wa, we = word(avg("asia")), word(avg("europe"))
     regions = f"Asia and Europe {wa}" if wa == we else f"Asia {wa}, Europe {we}"
-    move = ("leads, up " if top["pct"] > 0 else "lags, down ") + f"{abs(top['pct']):.2f}%"
+    move = ("leads, up " if top["pct"] > 0 else "lags, down ") + ("about " if "approx." in top["sub"] else "") + f"{abs(top['pct']):.2f}%"
     h1 = f"{top['name']} {move}; {regions}"
 
     sg_now = now.astimezone(SGT)
